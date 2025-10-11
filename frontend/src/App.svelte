@@ -1,14 +1,13 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { escape_html } from "./lib/ulit";
-
-    // GET pi-api.sonneko.com/contributers: Contributer[]
-    // POST pi-api.sonneko.com/join { name: string, time: string }: { id: string, task_range: [number, number], status: "ok"} | { status: "error", message: string }
-    // POST pi-api.sonneko.com/report { id: string, result: number }: { status: "ok" | "error" }
+    import Worker from "./lib/pi_calc?worker";
+    
+    const BACKEND_URL = "https://upgraded-waddle-977j4r6x54xxf79wv-3000.app.github.dev";
 
     type Contributer = {
         name: string;
-        calclated_range: [number, number];
+        calclated_range: [bigint, bigint];
         time: string;
     };
 
@@ -18,11 +17,17 @@
     let nowState: State = "wait";
 
     onMount(async () => {
+        window.addEventListener("error", (e) => {
+            alert(e);
+        })
         try {
-            const fetched = await fetch("pi-api.sonneko.com/contributers");
+            const fetched = await fetch(BACKEND_URL + "/contributers");
             contributers = (await fetched.json()) as Contributer[];
         } catch (err) {
             contributers = "error";
+            alert(JSON.stringify(err))
+        } finally {
+            alert()
         }
     });
 
@@ -38,7 +43,7 @@
                 timeZone: "Asia/Tokyo",
             });
             nowState = "request_task"
-            fetch("pi-api.sonneko.com/join", {
+            fetch(BACKEND_URL + "/join", {
                 method: "POST",
                 body: JSON.stringify({
                     name,
@@ -53,11 +58,15 @@
                     }: { task_range: [number, number]; id: string } =
                         json.task_range;
                     nowState = "calculatoring";
-                    // TODO: 計算する
+                    const worker = new Worker();
+                    worker.postMessage({task_range});
+                    worker.onmessage = (event) => {
+                        alert(event.data);
+                    }
                     () => {
                         const result: number = 1;
                         nowState = "report_result";
-                        fetch("pi-api.sonneko.com/report", {
+                        fetch(BACKEND_URL + "/report", {
                             method: "POST",
                             body: JSON.stringify({
                                 id,
